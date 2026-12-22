@@ -1,0 +1,33 @@
+# Copy to .github/workflows/security.yml, with repo-check.mjs beside it at .github/security/repo-check.mjs.
+# Pull requests: known mistakes and leaked secrets block the merge.
+# Mondays: vulnerable packages, so an alert doesn't stop unrelated work.
+name: Security
+
+on:
+  pull_request:
+  schedule:
+    - cron: '17 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Known mistakes
+        run: node .github/security/repo-check.mjs
+      - name: Leaked secrets in this pull request
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: go run github.com/zricethezav/gitleaks/v8@v8.30.1 git --redact --no-banner --log-opts="$BASE..HEAD" .
+      - name: Vulnerable packages
+        if: github.event_name != 'pull_request'
+        run: go run github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.1 scan source --recursive .

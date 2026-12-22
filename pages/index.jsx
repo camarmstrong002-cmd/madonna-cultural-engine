@@ -893,51 +893,15 @@ export async function getStaticProps() {
 
 export default function Dashboard({ comments = [], gwiData = [], murals = [], venues = [], sites = {}, fullThemeCounts = {}, totalCommentCount = 0 }) {
   const [tab, setTab] = useState("dashboard");
-  const [authed, setAuthed] = useState(false);
-  const [pw, setPw] = useState("");
   const [researchSubTab, setResearchSubTab] = useState("library");
   const [dataReady, setDataReady] = useState(false);
   const [prefetchProgress, setPrefetchProgress] = useState(0);
-  const [loginImages, setLoginImages] = useState([
-    "/homepage-rotation/FirstImage.png",
-  ]);
-  const [loginImageIndex, setLoginImageIndex] = useState(0);
-  const [loginImagesReady, setLoginImagesReady] = useState(false);
 
-  useEffect(() => {
-    if (authed) return;
-    const rest = Array.from({ length: 16 }, (_, i) => `/homepage-rotation/rotation-${String(i + 1).padStart(2, "0")}.png`);
-    for (let i = rest.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [rest[i], rest[j]] = [rest[j], rest[i]];
-    }
-    const sequence = [
-      "/homepage-rotation/FirstImage.png",
-      ...rest,
-    ];
-    setLoginImages(sequence);
-    let cancelled = false;
-    Promise.all(sequence.map(src => new Promise(resolve => {
-      const img = new window.Image();
-      img.onload = img.onerror = () => resolve();
-      img.src = src;
-    }))).then(() => { if (!cancelled) setLoginImagesReady(true); });
-    return () => { cancelled = true; };
-  }, [authed]);
-
-  useEffect(() => {
-    if (authed || !loginImagesReady || loginImages.length < 2) return;
-    const timer = setInterval(() => {
-      setLoginImageIndex(i => (i + 1) % loginImages.length);
-    }, 500);
-    return () => clearInterval(timer);
-  }, [authed, loginImagesReady, loginImages.length]);
-
-  // Background cache warmer — fires API calls after auth so subsequent tab
+  // Background cache warmer — fires API calls on load so subsequent tab
   // visits hit warm caches. Does NOT gate the UI: dashboard is interactive
   // immediately and each tab shows its own skeleton while its data loads.
   useEffect(() => {
-    if (!authed || dataReady) return;
+    if (dataReady) return;
     const endpoints = [
       "/api/brand24",
       "/api/apple-charts",
@@ -958,7 +922,7 @@ export default function Dashboard({ comments = [], gwiData = [], murals = [], ve
         setPrefetchProgress(done / total);
       });
     });
-  }, [authed, dataReady]);
+  }, [dataReady]);
 
   // Tab background — all 17 rotation images (including FirstImage monochrome)
   // are in the pool; each tab switch picks a new random image, guaranteed
@@ -975,7 +939,6 @@ export default function Dashboard({ comments = [], gwiData = [], murals = [], ve
   const prevTabRef = useRef(null);
 
   useEffect(() => {
-    if (!authed) return;
     if (prevTabRef.current === tab) return;
     const isFirstTabChange = prevTabRef.current === null;
     prevTabRef.current = tab;
@@ -988,49 +951,7 @@ export default function Dashboard({ comments = [], gwiData = [], murals = [], ve
         ? { ...prev, b: next, active: "b" }
         : { ...prev, a: next, active: "a" };
     });
-  }, [tab, authed, tabBackgrounds]);
-
-  if (!authed) {
-    return (
-      <div style={{
-        minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center",
-        fontFamily: "'Inter Tight', system-ui, sans-serif",
-        background: BG,
-        position: "relative",
-        overflow: "hidden",
-      }}>
-        {loginImages.map((src, i) => (
-          <img
-            key={src}
-            src={src}
-            alt=""
-            aria-hidden="true"
-            decoding="async"
-            style={{
-              position: "absolute", inset: 0, width: "100%", height: "100%",
-              objectFit: "cover", objectPosition: "center",
-              opacity: i === loginImageIndex ? 1 : 0,
-              transition: "opacity 180ms ease-in-out",
-              pointerEvents: "none",
-            }}
-          />
-        ))}
-        <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.3)" }} />
-        <div style={{ textAlign: "center", position: "relative", zIndex: 1 }}>
-          <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: Y }}>VCCP Media Cultural Intelligence</span>
-          <div style={{ margin: "12px 0 8px" }}>
-            <PulseParticleText text="The Recording Studio" fontSize={140} color={WHITE} mouseRadius={130} />
-          </div>
-          <div style={{ height: 3, width: 180, background: Y, borderRadius: 2, margin: "14px auto 32px" }} />
-          <input type="password" value={pw} onChange={e => setPw(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && pw === "Tune5") setAuthed(true); }} placeholder="Enter password" style={{ background: "rgba(21,21,21,0.8)", border: `1px solid ${BORDER}`, borderRadius: 8, padding: "12px 20px", fontSize: 14, color: WHITE, outline: "none", width: 220, textAlign: "center", fontFamily: "'Inter Tight', system-ui, sans-serif", backdropFilter: "blur(10px)" }} autoFocus />
-          <div style={{ marginTop: 12 }}>
-            <button onClick={() => { if (pw === "Tune5") setAuthed(true); }} style={{ background: Y, color: BG, border: "none", borderRadius: 8, padding: "10px 32px", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "'Inter Tight', system-ui, sans-serif" }}>Enter</button>
-          </div>
-          {pw.length > 0 && pw !== "Tune5" && <p style={{ color: RED, fontSize: 12, marginTop: 12 }}>Incorrect password</p>}
-        </div>
-      </div>
-    );
-  }
+  }, [tab, tabBackgrounds]);
 
   return (
     <>
